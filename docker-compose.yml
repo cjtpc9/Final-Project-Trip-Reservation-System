@@ -1,0 +1,10 @@
+services:
+  web:
+    build: .
+    container_name: trip_reservation_system
+    ports:
+      - "127.0.0.1:5006:5000"
+    volumes:
+      - .:/app
+    environment:
+      FLASK_DEBUG: "1"
