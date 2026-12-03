@@ -1,17 +1,18 @@
 import os
 from flask import Flask, render_template, request, redirect, url_for
-from flask_sqlalchemy import SQLAlchemy
+from models import db, initialize_database
 
 app = Flask(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATABASE_PATH = os.path.join(BASE_DIR, "reservations.db")
 
 app.config["SQLALCHEMY_DATABASE_URI"] = (
-    "sqlite:///" + os.path.join(BASE_DIR, "reservations.db")
+    "sqlite:///" + DATABASE_PATH
 )
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
-db = SQLAlchemy(app)
+db.init_app(app)
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -61,4 +62,12 @@ def page_not_found(error):
 
 
 if __name__ == "__main__":
+    if not os.path.isfile(DATABASE_PATH):
+        raise FileNotFoundError(
+            "Copy reservations.db from Canvas into the project folder."
+        )
+
+    with app.app_context():
+        initialize_database()
+
     app.run(host="0.0.0.0", port=5000, debug=True)
