@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Main Menu{% endblock %}
+
+{% block content %}
+
+<h1>IT-4320 Trip Reservation System</h1>
+
+<hr>
+
+<p>
+    Welcome to the IT-4320 reservation system.
+    Use the select box to choose whether to make
+    a reservation or log in as administrator.
+</p>
+
+<form method="POST">
+
+    <label for="option">Choose Menu Option:</label>
+
+    <br>
+
+    <select id="option" name="option">
+        <option value="">Choose an Option</option>
+        <option value="admin">Admin Login</option>
+        <option value="reserve">Reserve a Seat</option>
+    </select>
+
+    <br><br>
+
+    <button type="submit">Submit</button>
+
+</form>
+
+{% if error %}
+    <p class="error">{{ error }}</p>
+{% endif %}
+
+{% endblock %}
