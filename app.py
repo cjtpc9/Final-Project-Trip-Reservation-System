@@ -1,6 +1,16 @@
 import os
 from flask import Flask, render_template, request, redirect, url_for
-from models import db, initialize_database
+
+from models import (
+    db,
+    initialize_database,
+    get_reservations
+)
+
+from seating import (
+    get_seating_chart,
+    get_cost_matrix
+)
 
 app = Flask(__name__)
 
@@ -36,10 +46,14 @@ def index():
 
 @app.route("/reservations")
 def reservations():
+    current_reservations = get_reservations()
+
     return render_template(
         "message.html",
-        title="Reserve a Seat",
-        message="Reservation page under development."
+        title="Reserve Your Seat",
+        message="Reservation form under development.",
+        seating_chart=get_seating_chart(current_reservations),
+        cost_matrix=get_cost_matrix()
     )
 
 

@@ -6,6 +6,12 @@
 
 <h1>{{ title }}</h1>
 
+<hr>
+
+{% if seating_chart is defined %}
+    {% include "seating_chart.html" %}
+{% endif %}
+
 <p>{{ message }}</p>
 
 <a href="{{ url_for('index') }}">Return to Main Menu</a>

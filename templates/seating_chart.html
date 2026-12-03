@@ -1,0 +1,22 @@
+<h2 style="text-align: center;">Seating Chart</h2>
+
+<p style="font-weight: bold; font-size: 0.9em;">
+    X = Reserved Seat : O = Available Seat
+</p>
+
+<div style="
+    display: inline-block;
+    background-color: #d3d3d3;
+    border-radius: 14px;
+    padding: 10px 18px;
+    margin-top: 5px;
+    margin-bottom: 18px;
+    font-weight: bold;
+    line-height: 1.15;
+">
+
+    {% for row in seating_chart %}
+        <div>{{ row }}</div>
+    {% endfor %}
+
+</div>
