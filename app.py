@@ -1,15 +1,26 @@
 import os
-from flask import Flask, render_template, request, redirect, url_for
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    flash
+)
 
 from models import (
     db,
     initialize_database,
-    get_reservations
+    get_reservations,
+    get_admin,
+    delete_reservation
 )
 
 from seating import (
     get_seating_chart,
-    get_cost_matrix
+    get_cost_matrix,
+    calculate_total_sales
 )
 
 app = Flask(__name__)
@@ -21,6 +32,7 @@ app.config["SQLALCHEMY_DATABASE_URI"] = (
     "sqlite:///" + DATABASE_PATH
 )
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.secret_key = os.environ.get("SECRET_KEY", "it4320-trip-dev-key")
 
 db.init_app(app)
 
@@ -57,13 +69,66 @@ def reservations():
     )
 
 
-@app.route("/admin/login")
+@app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
+    if session.get("admin"):
+        return redirect(url_for("admin"))
+
+    error = None
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+
+        if not username or not password:
+            error = "Please enter a username and password."
+        else:
+            admin_user = get_admin(username)
+
+            if admin_user is None or admin_user.password != password:
+                error = "Invalid username or password."
+            else:
+                session["admin"] = admin_user.username
+                return redirect(url_for("admin"))
+
+    return render_template("admin_login.html", error=error)
+
+
+@app.route("/admin")
+def admin():
+    if not session.get("admin"):
+        return redirect(url_for("admin_login"))
+
+    current_reservations = get_reservations()
+
     return render_template(
-        "message.html",
-        title="Admin Login",
-        message="Administrator login page under development."
+        "admin.html",
+        seating_chart=get_seating_chart(current_reservations),
+        total_sales=calculate_total_sales(current_reservations),
+        reservations=current_reservations
     )
+
+
+@app.route("/admin/delete/<int:reservation_id>", methods=["POST"])
+def admin_delete(reservation_id):
+    if not session.get("admin"):
+        return redirect(url_for("admin_login"))
+
+    try:
+        if delete_reservation(reservation_id):
+            flash("Reservation deleted.")
+        else:
+            flash("That reservation was not found.")
+    except Exception:
+        flash("Could not delete the reservation. Try again.")
+
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/logout")
+def admin_logout():
+    session.pop("admin", None)
+    return redirect(url_for("index"))
 
 
 @app.errorhandler(404)
