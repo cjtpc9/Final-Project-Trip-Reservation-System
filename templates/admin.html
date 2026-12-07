@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Portal{% endblock %}
+
+{% block content %}
+
+<h1>Administrator Portal</h1>
+
+<hr>
+
+<p>Logged in as <strong>{{ session['admin'] }}</strong> |
+    <a href="{{ url_for('admin_logout') }}">Logout</a>
+</p>
+
+{% with messages = get_flashed_messages() %}
+    {% for msg in messages %}
+        <p class="flash">{{ msg }}</p>
+    {% endfor %}
+{% endwith %}
+
+{% include "seating_chart.html" %}
+
+<p class="total-sales">Total Sales: ${{ "{:,.2f}".format(total_sales) }}</p>
+
+<h2>Reservations</h2>
+
+{% if reservations %}
+<table class="reservation-table">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Row</th>
+            <th>Seat</th>
+            <th>Reservation Code</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in reservations %}
+        <tr>
+            <td>{{ r.passengerName }}</td>
+            <td>{{ r.seatRow + 1 }}</td>
+            <td>{{ r.seatColumn + 1 }}</td>
+            <td>{{ r.eTicketNumber }}</td>
+            <td>
+                <form method="POST"
+                      action="{{ url_for('admin_delete', reservation_id=r.id) }}">
+                    <button type="submit">Delete</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No reservations have been made yet.</p>
+{% endif %}
+
+<br>
+
+<a href="{{ url_for('index') }}">Return to Main Menu</a>
+
+{% endblock %}
