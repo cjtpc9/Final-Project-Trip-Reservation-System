@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Reserve Your Seat{% endblock %}
+
+{% block content %}
+<h1>Reserve Your Seat</h1>
+<hr>
+
+{% for message in get_flashed_messages() %}
+    <p class="flash" role="status">{{ message }}</p>
+{% endfor %}
+
+{% include "seating_chart.html" %}
+<p>Rows are numbered 1 to 12 from top to bottom. Columns are numbered 1 to 4 from left to right.</p>
+<p>Seat prices: Column 1: $100 | Column 2: $75 | Column 3: $50 | Column 4: $100</p>
+
+{% for error in errors %}
+    <p class="error" role="alert">{{ error }}</p>
+{% endfor %}
+
+<form method="POST" novalidate>
+    <label for="first_name">First Name:</label><br>
+    <input type="text" id="first_name" name="first_name" maxlength="50"
+           value="{{ request.form.get('first_name', '') }}" required><br><br>
+
+    <label for="last_name">Last Name:</label><br>
+    <input type="text" id="last_name" name="last_name" maxlength="50"
+           value="{{ request.form.get('last_name', '') }}" required><br><br>
+
+    <label for="seat_row">Seat Row:</label><br>
+    <select id="seat_row" name="seat_row" required>
+        <option value="">Choose a row</option>
+        {% for row in range(1, 13) %}
+            <option value="{{ row }}" {% if request.form.get('seat_row') == row|string %}selected{% endif %}>{{ row }}</option>
+        {% endfor %}
+    </select><br><br>
+
+    <label for="seat_column">Seat Column:</label><br>
+    <select id="seat_column" name="seat_column" required>
+        <option value="">Choose a column</option>
+        {% for column in range(1, 5) %}
+            <option value="{{ column }}" {% if request.form.get('seat_column') == column|string %}selected{% endif %}>{{ column }}</option>
+        {% endfor %}
+    </select><br><br>
+
+    <button type="submit">Reserve Seat</button>
+</form>
+<br>
+<a href="{{ url_for('index') }}">Return to Main Menu</a>
+{% endblock %}
