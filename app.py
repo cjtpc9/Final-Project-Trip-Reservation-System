@@ -1,4 +1,5 @@
 import os
+import secrets
 from flask import (
     Flask,
     render_template,
@@ -100,8 +101,8 @@ def reservations():
                 )
                 return redirect(url_for("reservations"))
 
-    current_reservations = get_reservations()
 
+    current_reservations = get_reservations()
     return render_template(
         "reservations.html",
         errors=errors,
