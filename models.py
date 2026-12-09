@@ -1,5 +1,6 @@
 from itertools import zip_longest
 
+from flask import current_app
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
@@ -43,8 +44,15 @@ ticket_index = db.Index(
 
 
 def initialize_database():
-    seat_index.create(db.engine, checkfirst=True)
-    ticket_index.create(db.engine, checkfirst=True)
+    # existing data from canvas can have duplicates, so dont crash on startup
+    for index in (seat_index, ticket_index):
+        try:
+            index.create(db.engine, checkfirst=True)
+        except SQLAlchemyError:
+            current_app.logger.warning(
+                "Skipped index %s because of existing duplicate data.",
+                index.name
+            )
 
 
 def get_reservations():
