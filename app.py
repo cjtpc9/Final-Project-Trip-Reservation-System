@@ -14,7 +14,8 @@ from models import (
     initialize_database,
     get_reservations,
     get_admin,
-    delete_reservation
+    delete_reservation,
+    add_reservation
 )
 
 from seating import (
@@ -22,6 +23,7 @@ from seating import (
     get_cost_matrix,
     calculate_total_sales
 )
+from sqlalchemy.exc import SQLAlchemyError
 
 app = Flask(__name__)
 
@@ -56,14 +58,53 @@ def index():
     return render_template("index.html", error=error)
 
 
-@app.route("/reservations")
+@app.route("/reservations", methods=["GET", "POST"])
 def reservations():
+    errors = []
+    if request.method == "POST":
+        first_name = request.form.get("first_name", "").strip()
+        last_name = request.form.get("last_name", "").strip()
+        row = request.form.get("seat_row", "")
+        column = request.form.get("seat_column", "")
+
+        for name, label in [(first_name, "First name"), (last_name, "Last name")]:
+            if not name:
+                errors.append(label + " is required.")
+            elif len(name) > 50 or not any(c.isalpha() for c in name) or not all(
+                c.isalpha() or c in " -'’" for c in name
+            ):
+                errors.append(label + " must contain valid letters and be at most 50 characters.")
+
+        if row not in [str(i) for i in range(1, 13)]:
+            errors.append("Select a seat row from 1 to 12.")
+
+        if column not in [str(i) for i in range(1, 5)]:
+            errors.append("Select a seat column from 1 to 4.")
+
+        if not errors:
+            try:
+                reservation = add_reservation(
+                    first_name + " " + last_name,
+                    int(row) - 1,
+                    int(column) - 1
+                )
+            except ValueError as exc:
+                errors.append(str(exc))
+            except SQLAlchemyError:
+                app.logger.exception("Reservation could not be saved.")
+                errors.append("Could not save the reservation. Please try again.")
+            else:
+                flash(
+                    "Reservation confirmed! Your reservation code is "
+                    + reservation.eTicketNumber
+                )
+                return redirect(url_for("reservations"))
+
     current_reservations = get_reservations()
 
     return render_template(
-        "message.html",
-        title="Reserve Your Seat",
-        message="Reservation form under development.",
+        "reservations.html",
+        errors=errors,
         seating_chart=get_seating_chart(current_reservations),
         cost_matrix=get_cost_matrix()
     )
