@@ -1,4 +1,4 @@
-import secrets
+from itertools import zip_longest
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -72,23 +72,54 @@ def get_reservation_for_seat(row, column):
 
 def get_reservation_by_ticket_number(ticket_number):
     return db.session.scalar(
-        db.select(Reservation).filter_by(eTicketNumber=ticket_number)
+        db.select(Reservation).filter_by(
+            eTicketNumber=ticket_number
+        )
     )
 
 
-def _generate_confirmation_code():
-    while True:
-        code = secrets.token_urlsafe(12)
-        if get_reservation_by_ticket_number(code) is None:
-            return code
+def _generate_confirmation_code(first_name):
+    clean_name = "".join(
+        character for character in first_name
+        if character.isalpha()
+    )
+
+    if not clean_name:
+        raise ValueError("A valid first name is required.")
+
+    course = "INFOTC4320"
+
+    base_code = "".join(
+        name_character + course_character
+        for name_character, course_character
+        in zip_longest(clean_name, course, fillvalue="")
+    )
+
+    code = base_code
+    suffix = 2
+
+    while get_reservation_by_ticket_number(code) is not None:
+        code = f"{base_code}-{suffix}"
+        suffix += 1
+
+    return code
 
 
-def add_reservation(passenger_name, row, column):
+def add_reservation(passenger_name, row, column, *, first_name=None):
     if get_reservation_for_seat(row, column) is not None:
         raise ValueError("That seat is already reserved.")
 
+    if first_name is None:
+        name_parts = passenger_name.split()
+
+        if not name_parts:
+            raise ValueError("A passenger name is required.")
+
+        first_name = name_parts[0]
+
     while True:
-        ticket_number = _generate_confirmation_code()
+        ticket_number = _generate_confirmation_code(first_name)
+
         reservation = Reservation(
             passengerName=passenger_name,
             seatRow=row,
