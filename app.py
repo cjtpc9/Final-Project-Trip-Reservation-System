@@ -1,5 +1,4 @@
 import os
-import secrets
 from flask import (
     Flask,
     render_template,
@@ -24,6 +23,8 @@ from seating import (
     get_cost_matrix,
     calculate_total_sales
 )
+
+from sqlalchemy.exc import SQLAlchemyError
 
 app = Flask(__name__)
 
@@ -61,19 +62,29 @@ def index():
 @app.route("/reservations", methods=["GET", "POST"])
 def reservations():
     errors = []
+
     if request.method == "POST":
         first_name = request.form.get("first_name", "").strip()
         last_name = request.form.get("last_name", "").strip()
         row = request.form.get("seat_row", "")
         column = request.form.get("seat_column", "")
 
-        for name, label in [(first_name, "First name"), (last_name, "Last name")]:
+        for name, label in [
+            (first_name, "First name"),
+            (last_name, "Last name")
+        ]:
             if not name:
                 errors.append(label + " is required.")
-            elif len(name) > 50 or not any(c.isalpha() for c in name) or not all(
+
+            elif len(name) > 50 or not any(
+                c.isalpha() for c in name
+            ) or not all(
                 c.isalpha() or c in " -'’" for c in name
             ):
-                errors.append(label + " must contain valid letters and be at most 50 characters.")
+                errors.append(
+                    label + " must contain valid letters "
+                    "and be at most 50 characters."
+                )
 
         if row not in [str(i) for i in range(1, 13)]:
             errors.append("Select a seat row from 1 to 12.")
@@ -82,20 +93,34 @@ def reservations():
             errors.append("Select a seat column from 1 to 4.")
 
         if not errors:
-            ticket = secrets.token_hex(6).upper()
             try:
-                add_reservation(first_name + " " + last_name, int(row) - 1,
-                                int(column) - 1, ticket)
-            except ValueError as error:
-                errors.append(str(error))
-            except Exception:
-                app.logger.exception("Reservation could not be saved")
-                errors.append("Could not save the reservation. Please try again.")
+                reservation = add_reservation(
+                    first_name + " " + last_name,
+                    int(row) - 1,
+                    int(column) - 1,
+                    first_name=first_name
+                )
+
+            except ValueError as exc:
+                errors.append(str(exc))
+
+            except SQLAlchemyError:
+                app.logger.exception(
+                    "Reservation could not be saved."
+                )
+                errors.append(
+                    "Could not save the reservation. Please try again."
+                )
+
             else:
-                flash("Reservation confirmed! Your reservation code is " + ticket)
+                flash(
+                    "Reservation confirmed! Your reservation code is "
+                    + reservation.eTicketNumber
+                )
                 return redirect(url_for("reservations"))
 
     current_reservations = get_reservations()
+
     return render_template(
         "reservations.html",
         errors=errors,
@@ -117,11 +142,13 @@ def admin_login():
 
         if not username or not password:
             error = "Please enter a username and password."
+
         else:
             admin_user = get_admin(username)
 
             if admin_user is None or admin_user.password != password:
                 error = "Invalid username or password."
+
             else:
                 session["admin"] = admin_user.username
                 return redirect(url_for("admin"))
@@ -154,6 +181,7 @@ def admin_delete(reservation_id):
             flash("Reservation deleted.")
         else:
             flash("That reservation was not found.")
+
     except Exception:
         flash("Could not delete the reservation. Try again.")
 

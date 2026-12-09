@@ -1,3 +1,5 @@
+from itertools import zip_longest
+
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
@@ -33,9 +35,16 @@ seat_index = db.Index(
     unique=True
 )
 
+ticket_index = db.Index(
+    "unique_reservation_ticket_number",
+    Reservation.eTicketNumber,
+    unique=True
+)
+
 
 def initialize_database():
     seat_index.create(db.engine, checkfirst=True)
+    ticket_index.create(db.engine, checkfirst=True)
 
 
 def get_reservations():
@@ -61,33 +70,82 @@ def get_reservation_for_seat(row, column):
     )
 
 
-def add_reservation(passenger_name, row, column, ticket_number):
+def get_reservation_by_ticket_number(ticket_number):
+    return db.session.scalar(
+        db.select(Reservation).filter_by(
+            eTicketNumber=ticket_number
+        )
+    )
+
+
+def _generate_confirmation_code(first_name):
+    clean_name = "".join(
+        character for character in first_name
+        if character.isalpha()
+    )
+
+    if not clean_name:
+        raise ValueError("A valid first name is required.")
+
+    course = "INFOTC4320"
+
+    base_code = "".join(
+        name_character + course_character
+        for name_character, course_character
+        in zip_longest(clean_name, course, fillvalue="")
+    )
+
+    code = base_code
+    suffix = 2
+
+    while get_reservation_by_ticket_number(code) is not None:
+        code = f"{base_code}-{suffix}"
+        suffix += 1
+
+    return code
+
+
+def add_reservation(passenger_name, row, column, *, first_name=None):
     if get_reservation_for_seat(row, column) is not None:
         raise ValueError("That seat is already reserved.")
 
-    reservation = Reservation(
-        passengerName=passenger_name,
-        seatRow=row,
-        seatColumn=column,
-        eTicketNumber=ticket_number
-    )
+    if first_name is None:
+        name_parts = passenger_name.split()
 
-    try:
-        db.session.add(reservation)
-        db.session.commit()
-        return reservation
+        if not name_parts:
+            raise ValueError("A passenger name is required.")
 
-    except IntegrityError:
-        db.session.rollback()
+        first_name = name_parts[0]
 
-        if get_reservation_for_seat(row, column) is not None:
-            raise ValueError("That seat is already reserved.")
+    while True:
+        ticket_number = _generate_confirmation_code(first_name)
 
-        raise
+        reservation = Reservation(
+            passengerName=passenger_name,
+            seatRow=row,
+            seatColumn=column,
+            eTicketNumber=ticket_number
+        )
 
-    except SQLAlchemyError:
-        db.session.rollback()
-        raise
+        try:
+            db.session.add(reservation)
+            db.session.commit()
+            return reservation
+
+        except IntegrityError:
+            db.session.rollback()
+
+            if get_reservation_for_seat(row, column) is not None:
+                raise ValueError("That seat is already reserved.")
+
+            if get_reservation_by_ticket_number(ticket_number) is not None:
+                continue
+
+            raise
+
+        except SQLAlchemyError:
+            db.session.rollback()
+            raise
 
 
 def delete_reservation(reservation_id):
